@@ -1,0 +1,30 @@
+[
+  {
+    "id": "u_member1",
+    "name": "成员A",
+    "height_cm": 175.0,
+    "sex": "male",
+    "birth_date": "1990-01",
+    "age": 36,
+    "age_label": "36 岁",
+    "age_source": "birth_date",
+    "days_to_birthday": 5,
+    "weight_min": 70.0,
+    "weight_max": 95.0,
+    "is_default": true
+  },
+  {
+    "id": "u_member2",
+    "name": "成员B",
+    "height_cm": 163.0,
+    "sex": "female",
+    "birth_date": "1993-06",
+    "age": 33,
+    "age_label": "33 岁 6 个月",
+    "age_source": "birth_date",
+    "days_to_birthday": 156,
+    "weight_min": 45.0,
+    "weight_max": 65.0,
+    "is_default": false
+  }
+]

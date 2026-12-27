@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>S7 多用户体成分分析系统</title>
+<script src="/static/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg: #f5f7fa; --card: #ffffff; --border: #e3e8ee; --text: #1a1f26;
+  --muted: #6b7683; --accent: #2f6fed; --green: #2e9e44; --orange: #d9820f; --red: #d64545;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--text); font-family: -apple-system, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif; padding: 24px 20px; }
+.wrap { max-width: 1120px; margin: 0 auto; }
+header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+h1 { font-size: 21px; display: flex; align-items: center; gap: 8px; }
+h1 .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+h1 .dot.on { background: var(--green); box-shadow: 0 0 6px rgba(46,158,68,.6); }
+h1 .dot.off { background: var(--red); }
+.sub { color: var(--muted); font-size: 12.5px; }
+
+/* 用户切换 Tabs */
+.user-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; align-items: center; }
+.tab-btn { background: #eef2f7; border: 1px solid var(--border); color: var(--muted); padding: 8px 16px; border-radius: 20px; font-size: 13.5px; cursor: pointer; transition: all .2s; font-weight: 500; }
+.tab-btn:hover { background: #e2e8f0; color: var(--text); }
+.tab-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); box-shadow: 0 2px 8px rgba(47,111,237,.25); }
+.tab-btn.add-btn { border-style: dashed; background: transparent; }
+.badge-count { background: var(--red); color: #fff; border-radius: 10px; padding: 1px 6px; font-size: 11px; margin-left: 4px; }
+
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 16px; }
+.section-title { font-size: 14.5px; font-weight: 600; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+.row { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
+.field { display: flex; flex-direction: column; gap: 4px; }
+.field label { font-size: 12px; color: var(--muted); }
+.field input, .field select { background: #fff; border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 8px 10px; font-size: 14px; width: 115px; }
+button { background: var(--accent); border: none; color: #fff; padding: 9px 18px; border-radius: 8px; font-size: 13.5px; cursor: pointer; transition: filter .15s; font-weight: 500; }
+button:hover { filter: brightness(1.08); }
+button.ghost { background: #fff; color: var(--accent); border: 1px solid var(--accent); }
+button.danger { background: #fff; color: var(--red); border: 1px solid var(--red); }
+button.sm { padding: 4px 10px; font-size: 12px; border-radius: 6px; }
+
+.metrics { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(158px, 1fr)); margin-bottom: 16px; }
+.metric .label { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+.metric .value { font-size: 25px; font-weight: 600; letter-spacing: -.02em; }
+.metric .value small { font-size: 12.5px; color: var(--muted); font-weight: 400; margin-left: 2px; }
+.metric .delta { font-size: 11.5px; margin-top: 4px; color: var(--muted); }
+.delta.up { color: var(--red); } .delta.down { color: var(--green); }
+
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px; }
+@media (max-width: 780px) { .grid2 { grid-template-columns: 1fr; } }
+
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { padding: 9px 10px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+th { color: var(--muted); font-weight: 500; font-size: 12px; }
+tbody tr:hover { background: #f8fafc; }
+
+.badge { display: inline-block; padding: 2.5px 10px; border-radius: 12px; font-size: 12px; font-weight: 500; }
+.badge.ok { background: rgba(46,158,68,.12); color: var(--green); }
+.badge.warn { background: rgba(217,130,15,.13); color: var(--orange); }
+.badge.bad { background: rgba(214,69,69,.12); color: var(--red); }
+
+.toast { position: fixed; bottom: 24px; right: 24px; background: #1a1f26; color: #fff; padding: 11px 18px; border-radius: 10px; font-size: 13.5px; display: none; box-shadow: 0 4px 16px rgba(0,0,0,.18); z-index: 1000; }
+.empty { text-align: center; color: var(--muted); padding: 46px 20px; font-size: 14px; }
+.hint { font-size: 12px; color: var(--muted); margin-top: 8px; line-height: 1.6; }
+.algo { font-size: 12.5px; line-height: 1.75; color: #3c4757; }
+.algo p { margin-bottom: 6px; }
+.algo ul { margin: 4px 0 8px 18px; }
+
+/* 规则提示卡片 */
+.rule-box { background: #f0f5ff; border: 1px solid #adc6ff; border-radius: 8px; padding: 10px 14px; font-size: 12.5px; color: #1d39c4; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1><span class="dot" id="haDot"></span>S7 体成分分析系统</h1>
+      <div class="sub" id="subline">多用户自动识别与分析系统加载中…</div>
+    </div>
+    <div>
+      <button class="ghost sm" id="btnRecompute">手动同步重算</button>
+    </div>
+  </header>
+
+  <!-- 用户切换 Tabs -->
+  <div class="user-tabs" id="userTabs"></div>
+
+  <!-- 1. 当前成员档案配置面板 -->
+  <div class="card" id="profileCard">
+    <div class="section-title">
+      <span>成员档案设置与自动识别范围</span>
+      <span id="defaultUserTag" style="font-size:12px; color:var(--muted); font-weight:normal;"></span>
+    </div>
+    <div class="row">
+      <div class="field"><label>成员姓名</label><input id="p_name" type="text" style="width:110px"></div>
+      <div class="field"><label>身高 (cm)</label><input id="p_height" type="number" min="80" max="230" step="0.5"></div>
+      <div class="field"><label>出生年月</label><input id="p_birth" type="month" min="1900-01" style="width:130px"></div>
+      <div class="field"><label>性别</label>
+        <select id="p_sex" style="width:90px"><option value="male">男</option><option value="female">女</option></select>
+      </div>
+      <div class="field"><label>自动识别体重小值 (kg)</label><input id="p_wmin" type="number" min="10" max="200" step="0.5"></div>
+      <div class="field"><label>自动识别体重大值 (kg)</label><input id="p_wmax" type="number" min="10" max="200" step="0.5"></div>
+      <button id="btnSaveProfile">保存成员配置</button>
+      <button class="danger ghost sm" id="btnDelUser" style="display:none">删除该成员</button>
+    </div>
+    <div class="rule-box">
+      💡 <b>自动识别规则</b>：当秤测得体重在 <b><span id="rangeMinShow">--</span> kg ~ <span id="rangeMaxShow">--</span> kg</b> 之间时，无需手机操作，系统将<b>自动记入 <span id="userNameShow">--</span> 名下</b>并推送到 HA。
+    </div>
+    <div class="hint" id="ageLine"></div>
+    <div class="hint" id="haLine">HA 通道检测中…</div>
+  </div>
+
+  <!-- 2. 当前成员体测量数据区域 -->
+  <div id="latestBlock" style="display:none">
+    <div class="card" style="margin-bottom:16px">
+      <div class="row" style="justify-space-between">
+        <div class="section-title" style="margin:0">最近一次测量记录 · <span id="latestTime" style="color:var(--muted);font-weight:400"></span></div>
+        <span id="latestStatus"></span>
+      </div>
+    </div>
+
+    <!-- 10 项主要体成分卡片 -->
+    <div class="metrics" id="metrics"></div>
+
+    <!-- 趋势图表 -->
+    <div class="grid2">
+      <div class="card"><div class="section-title">体重趋势 (kg)</div><canvas id="cWeight" height="150"></canvas></div>
+      <div class="card"><div class="section-title">体脂率趋势 (%) — 共识 vs 派健康</div><canvas id="cFat" height="150"></canvas></div>
+      <div class="card"><div class="section-title">BMI 趋势</div><canvas id="cBmi" height="150"></canvas></div>
+      <div class="card"><div class="section-title">体脂模型对比（最新测量）</div><canvas id="cModels" height="150"></canvas></div>
+    </div>
+
+    <!-- 历史表格 -->
+    <div class="card" style="overflow-x:auto">
+      <div class="section-title">测量历史记录</div>
+      <table id="hist">
+        <thead><tr><th>时间</th><th>体重</th><th>z6 阻抗</th><th>体脂·共识</th><th>体脂·派健康</th><th>BMI</th><th>肌肉量</th><th>内脏脂肪</th><th>BMR</th><th>代谢年龄</th><th>当次年龄</th><th>认领调整</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 无数据提示 -->
+  <div id="emptyBlock" class="card empty" style="display:none">
+    当前成员暂无称重记录 —— 踩上秤（体重落在自动识别范围内），数据将自动出现在这里。
+  </div>
+
+  <!-- 3. 未认领/访客记录面板 -->
+  <div id="unmatchedBlock" class="card" style="display:none; border-color:#ffa39e; background:#fff1f0">
+    <div class="section-title" style="color:#cf1322">待认领 / 访客称重记录 (<span id="unmatchedCount">0</span> 条)</div>
+    <div class="hint" style="color:#a8071a; margin-bottom:12px">由于体重超出了所有已设成员的识别区间，以下记录暂时存放在这里。您可以点击将其手动划归给指定成员：</div>
+    <div style="overflow-x:auto">
+      <table id="unmatchedTable">
+        <thead><tr><th>时间</th><th>测量体重</th><th>阻抗</th><th>划分给指定成员</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 4. 算法与说明 -->
+  <div class="card">
+    <div class="section-title">算法与识别说明</div>
+    <div class="algo">
+      <p><b>多用户自动识别机制</b>：系统通过设置各个成员的体重区间（如 70–95 kg）实现全自动上秤划分。称重数据产生后，自动计入对应成员并在 HA 里更新该成员的传感器实体。</p>
+      <p><b>体脂率（多模型共识）</b>：采用三个有文献出处的模型取中位数，有效避免单模型离群。</p>
+      <ul>
+        <li><b>Sun 2003 BIA</b> —— 双脚 z6 阻抗模型，与派健康原始值同源。</li>
+        <li><b>Gallagher 2000</b> —— 基于 BMI + 年龄 + 性别，做独立交叉校验。</li>
+        <li><b>Deurenberg 1991</b> —— 经典 BMI 经验式，作保守下界参考。</li>
+      </ul>
+      <p><b>出生年月精准年龄</b>：每次根据称重当天的日期计算准确周岁，跨年自动增长，避免静态年龄漂移。</p>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let globalData = null;
+let currentUserId = null;
+let charts = {};
+
+const $ = id => document.getElementById(id);
+const fmtT = s => s ? new Date(s).toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}) : '-';
+
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.style.display='block'; setTimeout(()=>t.style.display='none',2600); }
+
+function mCard(label,value,unit,delta,dir){
+  const d = delta!=null ? `<div class="delta ${dir}">${dir==='up'?'▲':dir==='down'?'▼':'—'} ${Math.abs(delta).toFixed(1)} 对比上次</div>` : '';
+  return `<div class="card metric"><div class="label">${label}</div><div class="value">${value}<small>${unit}</small></div>${d}</div>`;
+}
+
+async function loadData() {
+  try {
+    const r = await fetch('/api/data');
+    globalData = await r.json();
+    if (!currentUserId || !globalData.users.some(u => u.id === currentUserId)) {
+      currentUserId = globalData.default_user_id;
+    }
+    renderAll();
+  } catch (e) {
+    console.error(e);
+    $('subline').textContent = '数据加载失败，请检查服务状态';
+  }
+}
+
+function renderAll() {
+  if (!globalData) return;
+  const { users, user_data, unmatched_measurements, source_file, generated_at } = globalData;
+
+  $('subline').textContent = `数据源：${source_file} · 更新于 ${fmtT(generated_at)}`;
+
+  // 1. 渲染用户切换 Tabs
+  let tabsHtml = users.map(u => {
+    const count = (user_data[u.id] && user_data[u.id].measurements) ? user_data[u.id].measurements.length : 0;
+    const isAct = u.id === currentUserId ? 'active' : '';
+    const defTag = u.is_default ? ' (默认)' : '';
+    return `<button class="tab-btn ${isAct}" onclick="switchUser('${u.id}')">${u.name}${defTag} <span style="font-size:11px;opacity:0.8">(${count})</span></button>`;
+  }).join('');
+
+  // 待认领 Tab
+  const unCount = unmatched_measurements ? unmatched_measurements.length : 0;
+  if (unCount > 0) {
+    const isUnAct = currentUserId === 'unmatched' ? 'active' : '';
+    tabsHtml += `<button class="tab-btn ${isUnAct}" style="border-color:#ff4d4f; color:#cf1322" onclick="switchUser('unmatched')">⚠️ 待认领记录 <span class="badge-count">${unCount}</span></button>`;
+  }
+
+  tabsHtml += `<button class="tab-btn add-btn" onclick="addNewUser()">+ 新增家庭成员</button>`;
+  $('userTabs').innerHTML = tabsHtml;
+
+  // 2. 待认领区块展示
+  if (unCount > 0 && currentUserId === 'unmatched') {
+    $('profileCard').style.display = 'none';
+    $('latestBlock').style.display = 'none';
+    $('emptyBlock').style.display = 'none';
+    $('unmatchedBlock').style.display = '';
+    $('unmatchedCount').textContent = unCount;
+
+    const uOptions = users.map(u => `<option value="${u.id}">${u.name}</option>`).join('');
+    $('unmatchedTable').querySelector('tbody').innerHTML = unmatched_measurements.map(m => `
+      <tr>
+        <td>${fmtT(m.time)}</td>
+        <td><b>${m.weight_kg} kg</b></td>
+        <td>${m.z6_ohm ?? '-'} Ω</td>
+        <td>
+          <select id="sel_claim_${m.rec_id}" style="padding:4px 8px; font-size:12px">
+            ${uOptions}
+          </select>
+          <button class="sm" onclick="claimRecord('${m.rec_id}')">认领给该成员</button>
+        </td>
+      </tr>
+    `).join('');
+    return;
+  } else {
+    $('unmatchedBlock').style.display = unCount > 0 ? '' : 'none';
+    $('unmatchedCount').textContent = unCount;
+    if (unCount > 0) {
+      const uOptions = users.map(u => `<option value="${u.id}">${u.name}</option>`).join('');
+      $('unmatchedTable').querySelector('tbody').innerHTML = unmatched_measurements.map(m => `
+        <tr>
+          <td>${fmtT(m.time)}</td>
+          <td><b>${m.weight_kg} kg</b></td>
+          <td>${m.z6_ohm ?? '-'} Ω</td>
+          <td>
+            <select id="sel_claim_${m.rec_id}" style="padding:4px 8px; font-size:12px">
+              ${uOptions}
+            </select>
+            <button class="sm" onclick="claimRecord('${m.rec_id}')">认领</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+  }
+
+  // 3. 正常用户视图渲染
+  $('profileCard').style.display = '';
+  const currentU = users.find(u => u.id === currentUserId) || users[0];
+  const uData = user_data[currentU.id] || { measurements: [], latest: null };
+  const measurements = uData.measurements || [];
+  const latest = uData.latest;
+
+  // 填表单
+  $('p_name').value = currentU.name;
+  $('p_height').value = currentU.height_cm;
+  $('p_birth').value = currentU.birth_date || '';
+  $('p_sex').value = currentU.sex;
+  $('p_wmin').value = currentU.weight_min;
+  $('p_wmax').value = currentU.weight_max;
+
+  $('rangeMinShow').textContent = currentU.weight_min;
+  $('rangeMaxShow').textContent = currentU.weight_max;
+  $('userNameShow').textContent = currentU.name;
+
+  $('defaultUserTag').textContent = currentU.is_default ? '★ 主账号（HA 默认推送对象）' : '';
+  $('btnDelUser').style.display = users.length > 1 ? '' : 'none';
+
+  if (currentU.age_source === 'birth_date') {
+    const d = currentU.days_to_birthday;
+    const next = d === 0 ? '今天生日 🎂' : (d != null ? `${d} 天后生日` : '');
+    $('ageLine').innerHTML = `年龄：<b>${currentU.age_label}</b>（出生年月算得）${next ? ' · ' + next : ''}`;
+  } else {
+    $('ageLine').innerHTML = `<span style="color:var(--orange)">未填出生年月，当前用估算年龄 ${currentU.age} 岁 —— 建议补填</span>`;
+  }
+
+  // 数据渲染
+  const has = measurements.length > 0;
+  $('latestBlock').style.display = has ? '' : 'none';
+  $('emptyBlock').style.display = has ? 'none' : '';
+  if (!has) return;
+
+  const a = latest.analysis;
+  const prevM = measurements.length > 1 ? measurements[measurements.length - 2] : null;
+  const prevA = prevM ? prevM.analysis : null;
+  $('latestTime').textContent = fmtT(latest.time);
+  const fs = latest.fat_status;
+  const cls = /肥胖/.test(fs)?'bad':/偏高/.test(fs)?'warn':'ok';
+  $('latestStatus').innerHTML = `<span class="badge ${cls}">${fs}</span>`;
+
+  const diff = (k, dec=1) => { if (!prevA) return null; const d = +(a[k] - prevA[k]).toFixed(dec); return d===0?null:d; };
+  const dirOf = (k, inverted=false) => { const d=diff(k); if(d==null||d===0) return ''; const up=d>0; return (inverted? !up : up)?'up':'down'; };
+  const wDiff = prevM ? +(latest.weight_kg - prevM.weight_kg).toFixed(2) : null;
+
+  $('metrics').innerHTML = [
+    mCard('体重', latest.weight_kg, 'kg', wDiff!==null?wDiff:null, wDiff>0?'up':wDiff<0?'down':''),
+    mCard('体脂率', a.fat_percent, '%', diff('fat_percent'), dirOf('fat_percent',true)),
+    mCard('BMI', a.bmi, '', diff('bmi'), diff('bmi')>0?'up':'down'),
+    mCard('肌肉量', a.muscle_kg, 'kg', diff('muscle_kg'), dirOf('muscle_kg')),
+    mCard('水分率', a.water_percent, '%', diff('water_percent'), dirOf('water_percent')),
+    mCard('去脂体重', a.lbm_kg, 'kg', diff('lbm_kg'), dirOf('lbm_kg')),
+    mCard('内脏脂肪', a.visceral_fat, '级', diff('visceral_fat'), dirOf('visceral_fat',true)),
+    mCard('基础代谢', a.bmr_kcal, 'kcal', diff('bmr_kcal'), ''),
+    mCard('代谢年龄', a.metabolic_age, '岁', diff('metabolic_age'), dirOf('metabolic_age',true)),
+    mCard('骨量', a.bone_kg, 'kg', null, ''),
+  ].join('');
+
+  // 趋势图
+  const T = measurements.map(m => fmtT(m.time));
+  const destroy = k => { if (charts[k]) charts[k].destroy(); };
+  const gridC = '#e3e8ee', tickC = '#6b7683';
+  const baseOpts = {responsive:true, maintainAspectRatio:true, plugins:{legend:{labels:{color:'#1a1f26',boxWidth:14,font:{size:11}}}}, scales:{x:{ticks:{color:tickC,font:{size:10},maxTicksLimit:8},grid:{color:gridC}}, y:{ticks:{color:tickC,font:{size:10}},grid:{color:gridC}}}};
+  const mk = (id, cfg) => { destroy(id); charts[id] = new Chart($(id), cfg); };
+
+  mk('cWeight', {type:'line', data:{labels:T, datasets:[{label:'体重 kg', data:measurements.map(m=>m.weight_kg), borderColor:'#2f6fed', backgroundColor:'rgba(47,111,237,.08)', fill:true, tension:.35, pointRadius:3, pointBackgroundColor:'#2f6fed'}]}, options:baseOpts});
+  mk('cFat', {type:'line', data:{labels:T, datasets:[
+    {label:'共识体脂 %', data:measurements.map(m=>m.analysis.fat_percent), borderColor:'#d64545', backgroundColor:'rgba(214,69,69,.07)', fill:true, tension:.35, pointRadius:3, pointBackgroundColor:'#d64545'},
+    {label:'派健康 %', data:measurements.map(m=>m.proxy_fat_percent), borderColor:'#d9820f', borderDash:[5,4], tension:.35, pointRadius:2, pointBackgroundColor:'#d9820f'}
+  ]}, options:baseOpts});
+  mk('cBmi', {type:'line', data:{labels:T, datasets:[{label:'BMI', data:measurements.map(m=>m.analysis.bmi), borderColor:'#2e9e44', tension:.35, pointRadius:3, pointBackgroundColor:'#2e9e44'}]}, options:baseOpts});
+
+  const models = a.fat_models || {};
+  const keys = Object.keys(models);
+  const modelLabels = keys.map(k => models[k].name + (models[k].impedance_based ? '（BIA）' : ''));
+  mk('cModels', {type:'bar', data:{labels:modelLabels, datasets:[{label:'体脂率 %', data:keys.map(k=>models[k].value), backgroundColor:keys.map(k=>models[k].impedance_based?'#d64545':'#8ea3bf'), borderRadius:5}]},
+    options:{...baseOpts, plugins:{legend:{display:false}, tooltip:{callbacks:{afterLabel:(c)=>'共识 '+a.fat_percent+'%'}}}, scales:{...baseOpts.scales, y:{...baseOpts.scales.y, beginAtZero:true}}}});
+
+  // 重新选择改绑下拉框
+  const reClaimOptions = globalData.users.map(u => `<option value="${u.id}">${u.name}</option>`).join('');
+
+  $('hist').querySelector('tbody').innerHTML = measurements.slice().reverse().map(m => `<tr>
+    <td>${fmtT(m.time)}</td>
+    <td><b>${m.weight_kg} kg</b></td>
+    <td>${m.z6_ohm ?? '-'} Ω</td>
+    <td><b>${m.analysis.fat_percent}%</b></td>
+    <td>${m.proxy_fat_percent ?? '-'}</td>
+    <td>${m.analysis.bmi}</td>
+    <td>${m.analysis.muscle_kg} kg</td>
+    <td>${m.analysis.visceral_fat}</td>
+    <td>${m.analysis.bmr_kcal}</td>
+    <td>${m.analysis.metabolic_age}</td>
+    <td>${m.age_used ?? '-'} 岁</td>
+    <td>
+      <select id="hist_sel_${m.rec_id}" style="padding:2px 4px; font-size:11px">
+        ${reClaimOptions}
+      </select>
+      <button class="sm ghost" onclick="reClaimRecord('${m.rec_id}')">改划</button>
+    </td>
+  </tr>`).join('');
+}
+
+function switchUser(uid) {
+  currentUserId = uid;
+  renderAll();
+}
+
+function addNewUser() {
+  const newU = {
+    id: 'u_' + Date.now(),
+    name: '新成员',
+    height_cm: 170,
+    sex: 'male',
+    birth_date: '1995-01',
+    weight_min: 50,
+    weight_max: 70,
+    is_default: false
+  };
+  globalData.users.push(newU);
+  currentUserId = newU.id;
+  renderAll();
+  toast('已新增临时成员，请补充编辑姓名和识别体重区间后点击保存');
+}
+
+async function saveUsers() {
+  if (!globalData) return;
+  const currentU = globalData.users.find(u => u.id === currentUserId);
+  if (currentU) {
+    currentU.name = $('p_name').value.trim() || '用户';
+    currentU.height_cm = parseFloat($('p_height').value) || 170;
+    currentU.birth_date = $('p_birth').value;
+    currentU.sex = $('p_sex').value;
+    currentU.weight_min = parseFloat($('p_wmin').value) || 40;
+    currentU.weight_max = parseFloat($('p_wmax').value) || 120;
+  }
+
+  try {
+    const r = await fetch('/api/users/save', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ users: globalData.users })
+    });
+    const j = await r.json();
+    if (j.ok) {
+      toast('成员档案已保存，所有指标重算并推送到 HA');
+      loadData();
+    } else {
+      toast('保存失败：' + (j.error || ''));
+    }
+  } catch (e) {
+    toast('网络提交失败');
+  }
+}
+
+async function deleteUser() {
+  if (!confirm('确定删除当前成员档案吗？')) return;
+  globalData.users = globalData.users.filter(u => u.id !== currentUserId);
+  currentUserId = globalData.users[0].id;
+  await saveUsers();
+}
+
+async function claimRecord(recId) {
+  const sel = $(`sel_claim_${recId}`);
+  const targetUid = sel ? sel.value : currentUserId;
+  try {
+    const r = await fetch('/api/claim', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ rec_id: recId, user_id: targetUid })
+    });
+    const j = await r.json();
+    if (j.ok) {
+      toast('记录划分成功！');
+      loadData();
+    }
+  } catch(e) { toast('划分提交失败'); }
+}
+
+async function reClaimRecord(recId) {
+  const sel = $(`hist_sel_${recId}`);
+  if (!sel) return;
+  const targetUid = sel.value;
+  try {
+    const r = await fetch('/api/claim', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ rec_id: recId, user_id: targetUid })
+    });
+    const j = await r.json();
+    if (j.ok) {
+      toast('记录重新改划成功！');
+      loadData();
+    }
+  } catch(e) { toast('改划失败'); }
+}
+
+async function recompute() {
+  const r = await fetch('/api/recompute');
+  const j = await r.json();
+  if (j.ok) { toast('重新同步完成'); loadData(); }
+}
+
+async function checkHA() {
+  try {
+    const j = await (await fetch('/api/ha_status')).json();
+    $('haDot').className = 'dot ' + (j.ha_api ? 'on' : 'off');
+    $('haLine').textContent = j.ha_api
+      ? '✓ HA 通道正常 · 已自动生成全员实体传感器（每分钟轮询更新）'
+      : '✗ 连不上本机 HA（8123）—— 面板与历史数据不受影响';
+  } catch (e) { $('haLine').textContent = 'HA 状态未知'; }
+}
+
+$('btnSaveProfile').onclick = saveUsers;
+$('btnDelUser').onclick = deleteUser;
+$('btnRecompute').onclick = recompute;
+
+loadData(); checkHA();
+setInterval(loadData, 20000);
+setInterval(checkHA, 60000);
+</script>
+</body>
+</html>

@@ -1,0 +1,34 @@
+# 斐讯 S7PE 云端透传 + 本地留档代理 —— 10.0.0.120 部署
+#
+# 关键：必须用 host 网络。
+#   bridge 网络下，回包会先被 docker 的 DNAT/MASQUERADE 处理一遍，
+#   与 host-dnat.sh 的 SNAT 规则抢执行顺序，回包源地址可能又变回 10.0.0.120，
+#   秤会因为"回包不是来自 106.14.93.199"而直接丢弃，表现为上传一直失败。
+#
+# 用法：
+#   cp config.example.json config.json   # 按实际改 upstream_host / devices
+#   docker compose up -d
+#   docker compose logs -f               # 看实秤连上来时的日志
+#
+# 要用 MQTT（接 Home Assistant）时，镜像里没有 paho-mqtt，改成：
+#   image: 保留，但把 command 换成：
+#     ["sh","-c","pip install -q paho-mqtt && exec python3 -u /app/s7_proxy.py --config /app/config.json --verbose"]
+#   或者自己 build 一个装了 paho-mqtt 的镜像。
+
+services:
+  s7-proxy:
+    image: python:3.12-alpine
+    container_name: s7-proxy
+    restart: unless-stopped
+    network_mode: host          # 必须，别改成 bridge
+    working_dir: /app
+    volumes:
+      - ./s7_proxy.py:/app/s7_proxy.py:ro
+      - ./config.json:/app/config.json:ro
+      - /srv/s7-proxy:/srv/s7-proxy     # 留档目录，对应 config.json 的 data_file
+    command: ["python3", "-u", "/app/s7_proxy.py", "--config", "/app/config.json", "--verbose"]
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 30101 || exit 1"]
+      interval: 60s
+      timeout: 5s
+      retries: 3

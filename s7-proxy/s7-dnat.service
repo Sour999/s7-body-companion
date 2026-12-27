@@ -1,0 +1,15 @@
+[Unit]
+Description=S7 scale DNAT: redirect cloud traffic to local proxy
+Documentation=file:///srv/s7-proxy/README.md
+After=network-online.target
+Wants=network-online.target
+Before=docker.service s7-proxy.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh /srv/s7-proxy/s7-dnat.sh apply
+ExecStop=/bin/sh /srv/s7-proxy/s7-dnat.sh remove
+
+[Install]
+WantedBy=multi-user.target

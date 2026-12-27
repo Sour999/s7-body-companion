@@ -1,0 +1,38 @@
+{
+  "_comment": "复制成 config.json 后按自己的网络改。本机部署在 10.0.0.120。",
+
+  "listen_host": "0.0.0.0",
+  "listen_port": 30101,
+
+  "_upstream": "秤真正要连的云端。抓包确认后填这里；派健康可能已换过地址。",
+  "upstream_host": "106.14.93.199",
+  "upstream_port": 30101,
+  "upstream_timeout_sec": 10,
+
+  "data_file": "/srv/s7-proxy/measurements.jsonl",
+
+  "_body": "未在 devices 里登记的秤，用这里的默认身高/性别估算体脂。",
+  "height_cm": 175,
+  "sex": "male",
+  "device_name": "Phicomm S7",
+
+  "_devices": "按秤的 MAC 覆盖显示名与体脂参数（键不区分大小写，- 与 : 等价）。MAC 可从首次称重的日志或 measurements.jsonl 抄。",
+  "devices": {
+    "aa:bb:cc:dd:ee:ff": {
+      "name": "S7PE 主卫",
+      "height_cm": 172,
+      "sex": "male"
+    }
+  },
+
+  "mqtt": {
+    "enabled": false,
+    "host": "10.0.0.120",
+    "port": 1883,
+    "username": "",
+    "password": "",
+    "topic_prefix": "s7/proxy",
+    "device_name": "Phicomm S7",
+    "dedupe_sec": 120
+  }
+}
