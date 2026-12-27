@@ -104,6 +104,33 @@ command_line:
 共 13 个实体：体重、体脂率、BMI、去脂体重、肌肉量、骨量、水分率、蛋白质率、
 内脏脂肪等级、BMR、代谢年龄、测算年龄、测量时间。
 
+### 4. 数据同步：派健康 App 与苹果健康
+
+**派健康 App（零配置，照常同步）**
+
+透传架构下秤上传的字节原样到达派健康云端，云端照常拟合体脂——打开派健康 App
+（或后台刷新）即可拉到每次称重的新记录，与未部署代理时**完全一致**，App 侧无需
+任何改动。
+
+**同步到苹果健康（HealthKit）**
+
+本地方板的数据先进 Home Assistant，再由 iOS App 读取 HA 实体写入 HealthKit：
+
+| iOS App | 费用 | 说明 |
+|---|---|---|
+| Body Scale Sync | 免费 | 读 Home Assistant 实体，自动写入苹果健康的体重 / 体脂等样本 |
+| Health Assistant Link | 免费 | 同类方案，把 HA 传感器映射到 HealthKit |
+
+完整链路：
+
+```
+秤 → s7-proxy → 本地面板 → HA（60s 轮询）→ iOS App → 苹果健康
+```
+
+只需在 iOS App 里选择 HA 的 `sensor.s7_ti_zhong`（体重）、`sensor.s7_ti_zhi_lv`
+（体脂率）、`sensor.s7_bmi` 等实体并映射到 HealthKit 对应类别，之后每次称重
+约 1 分钟内自动进苹果健康，无需开 App。
+
 ## 面板功能
 
 | 功能 | 说明 |

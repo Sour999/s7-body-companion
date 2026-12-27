@@ -196,4 +196,5 @@ JSONL 加 1 条。
 | phicomm-s7-ha（刷固件） | ❌ 断 | 秤端 8 电极 + 本地算 | 是，首次 TTL |
 
 拿到 HA 后接苹果健康：Body Scale Sync（免费）或 Health Assistant Link 读 HA 实体写入
-HealthKit，详见此前的讨论。
+HealthKit，同步链路详见 [`s7-body-companion/README.md`](../s7-body-companion/README.md)
+的「数据同步」一节。
